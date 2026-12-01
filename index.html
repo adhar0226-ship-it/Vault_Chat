@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaultChat — Secure Private Communication</title>
+<meta name="description" content="Password-protected chat rooms with no account. Messages are encrypted in your browser.">
+<meta name="theme-color" content="#080c10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/x-icon" href="image/icon.png">
+<style>
+/* Tokens copied from index.html. Type steps by 1.618; space follows Fibonacci. */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-deep:#080c10;--bg-mid:#0d1117;--bg-panel:#111820;
+  --border:rgba(0,180,255,.12);--border-glow:rgba(0,180,255,.35);
+  --accent:#00b4ff;--accent-dim:#0076ab;--accent2:#00ffc8;
+  --text-1:#e8edf2;--text-2:#8a9bb0;
+  --mine-bg:#003d5c;--mine-border:#005f8a;--their-bg:#161e28;--their-border:#2a3848;
+  --radius:13px;--radius-lg:21px;
+  --font-head:'Syne',sans-serif;--font-mono:'Space Mono',monospace;
+  --phi:1.618;
+  --t0:24px;                      /* floor for all text */
+  --t1:clamp(27px,2.4vw,30.5px);  /* 24 x phi^.5 */
+  --t2:clamp(34px,4.4vw,55px);
+  --t3:clamp(40px,6.2vw,78px);
+  --s1:8px;--s2:13px;--s3:21px;--s4:34px;--s5:55px;--s6:89px;--s7:144px;
+  --section:clamp(89px,11vw,144px);
+  --gutter:clamp(21px,5vw,55px);
+}
+html{scroll-behavior:smooth;scroll-padding-top:89px}
+body{background:var(--bg-deep);color:var(--text-1);font:400 var(--t0)/var(--phi) var(--font-mono);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body.locked{overflow:hidden}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:5px}
+h1,h2,h3{font-family:var(--font-head);text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:var(--t3);font-weight:800;line-height:1.08;letter-spacing:-.025em}
+h2{font-size:var(--t2);font-weight:700;line-height:1.15;letter-spacing:-.02em;margin-bottom:var(--s4)}
+h3{font-size:var(--t1);font-weight:700;line-height:1.3;margin-bottom:var(--s2)}
+p,dd,li{color:var(--text-2);text-wrap:pretty}
+.skip{position:fixed;left:var(--s3);top:-200px;z-index:100;background:var(--bg-panel);padding:var(--s2) var(--s3)}
+.skip:focus{top:var(--s3)}
+.grid-bg{position:fixed;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(rgba(0,180,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,.03) 1px,transparent 1px);background-size:55px 55px}
+.wrap{width:100%;max-width:calc(1220px + 2 * var(--gutter));margin:0 auto;padding:0 var(--gutter);position:relative}
+
+/* Navbar */
+.nav{position:fixed;inset:0 0 auto;z-index:50;background:rgba(8,12,16,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.nav-in{height:89px;display:flex;align-items:center;gap:var(--s4)}
+.brand{display:flex;align-items:center;gap:var(--s2);margin-right:auto;min-width:0}
+.brand-logo{width:55px;height:55px;flex:none;object-fit:cover;border-radius:var(--radius);border:1px solid var(--border-glow);background:rgba(0,180,255,.06)}
+/* Hides the broken-image icon while src is "#"; stops applying once a real logo is set. */
+.brand-logo[src="#"]{padding:26.5px}
+.brand-name{font:800 var(--t1)/1 var(--font-head);letter-spacing:-.02em}
+.nav-links{display:flex;gap:var(--s4)}
+.nav-links a{font:600 var(--t0)/1 var(--font-head);color:var(--text-2);padding:var(--s2) 0;transition:color .2s}
+.nav-links a:hover{color:var(--accent)}
+.burger{width:55px;height:55px;flex:none;border:1px solid var(--border-glow);border-radius:var(--radius);background:transparent;cursor:pointer;position:relative}
+.burger span{position:absolute;left:16px;width:21px;height:2px;background:var(--text-1);transition:transform .25s,top .25s}
+.burger span:nth-child(1){top:21px}
+.burger span:nth-child(2){top:30px}
+.burger[aria-expanded="true"] span{top:26px;transform:rotate(45deg)}
+.burger[aria-expanded="true"] span+span{transform:rotate(-45deg)}
+
+/* Menu drawer */
+.scrim{position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.6)}
+.menu{position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(100%,479px);padding:123px var(--s4) var(--s4);background:var(--bg-panel);border-left:1px solid var(--border-glow);overflow-y:auto;transform:translateX(102%);visibility:hidden;transition:transform .35s cubic-bezier(.22,1,.36,1),visibility .35s}
+.menu.open{transform:none;visibility:visible}
+.menu nav a{display:block;font:700 var(--t1)/1.3 var(--font-head);padding:var(--s2) 0;border-bottom:1px solid var(--border)}
+.menu nav a:hover{color:var(--accent)}
+.menu-actions{display:grid;gap:var(--s2);margin-top:var(--s4)}
+
+/* Buttons and links */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:72px;padding:var(--s2) var(--s4);border-radius:var(--radius);border:1px solid transparent;font:700 var(--t0)/1.3 var(--font-mono);text-align:center;transition:transform .2s,box-shadow .2s,background-color .2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000;box-shadow:0 8px 34px rgba(0,180,255,.3)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 13px 44px rgba(0,180,255,.5)}
+.btn-ghost{color:var(--accent);border-color:var(--border-glow)}
+.btn-ghost:hover{background:rgba(0,180,255,.08);border-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s5)}
+.more{display:inline-block;margin-top:var(--s4);color:var(--accent);border-bottom:1px solid var(--border-glow);padding-bottom:var(--s1);transition:border-color .2s,color .2s}
+.more:hover{color:var(--accent2);border-color:var(--accent2)}
+
+/* Layout */
+section{position:relative;padding:var(--section) 0;overflow:hidden;overflow:clip}
+.band{background:rgba(13,17,23,.88);border-block:1px solid var(--border)}
+.golden{display:grid;grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:var(--s6);align-items:center}
+.golden-rev{grid-template-columns:minmax(0,1fr) minmax(0,1.618fr)}
+.golden-top{align-items:start}
+.head{max-width:760px;margin-bottom:var(--s5)}
+.head h2{margin-bottom:var(--s3)}
+.golden>.head{margin-bottom:0}
+.eyebrow{color:var(--accent);margin-bottom:var(--s3)}
+.glow{position:absolute;width:500px;height:500px;border-radius:50%;filter:blur(120px);opacity:.25;pointer-events:none}
+.glow-l{background:#005fa3;left:-200px;top:20%}
+.glow-r{background:#003d5c;right:-250px;top:10%;opacity:.6}
+
+/* Hero */
+.hero{min-height:100svh;display:flex;align-items:center;overflow:hidden;padding:var(--s7) 0 var(--s6)}
+.cursor::after{content:"|";margin-left:3px;color:var(--accent2);animation:blink 1.1s step-start infinite}
+@keyframes blink{50%{opacity:0}}
+.grad{background:linear-gradient(135deg,var(--text-1) 10%,var(--accent) 70%,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin-top:var(--s4);max-width:34ch}
+.hero-copy{animation:rise .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(21px)}}
+.emblem{position:relative;aspect-ratio:1;display:grid;place-items:center;width:100%;max-width:466px;justify-self:end}
+.ring{position:absolute;border:1px solid var(--border);border-radius:50%;aspect-ratio:1}
+.r1{width:100%}.r2{width:61.8%;border-color:var(--border-glow)}.r3{width:81%;border-style:dashed}
+.emblem svg{width:38.2%;position:relative;filter:drop-shadow(0 0 34px rgba(0,180,255,.45));animation:reveal 1.3s cubic-bezier(.22,1,.36,1) both}
+@keyframes reveal{from{opacity:0;transform:scale(.6);filter:blur(13px)}}
+
+/* Product illustration */
+.chat{background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:0 21px 55px rgba(0,0,0,.5);overflow:hidden}
+.chat-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s2);padding:var(--s3) var(--s4);border-bottom:1px solid var(--border)}
+.chat-room{color:var(--accent);font-weight:700}
+.online{display:flex;align-items:center;gap:var(--s2);color:var(--accent2)}
+.online i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.chat-feed{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4)}
+.bubble{max-width:81%;padding:var(--s2) var(--s3);border-radius:var(--radius);color:var(--text-1);border:1px solid}
+.theirs{align-self:flex-start;background:var(--their-bg);border-color:var(--their-border);border-left:2px solid var(--accent);border-bottom-left-radius:3px}
+.mine{align-self:flex-end;background:var(--mine-bg);border-color:var(--mine-border);border-bottom-right-radius:3px}
+figcaption{padding:var(--s2) var(--s4);border-top:1px solid var(--border);color:var(--text-2);text-align:center}
+
+/* Cards */
+.card{padding:var(--s5) var(--s4);border:1px solid var(--border);border-radius:var(--radius-lg);background:rgba(17,24,32,.72);transition:border-color .25s,box-shadow .25s}
+.features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+
+@media (min-width:1101px){
+  .features{grid-template-columns:minmax(0,1.618fr) minmax(0,1fr)}
+}
+.features h3{color:var(--accent)}
+.features .card:hover{border-color:var(--border-glow);box-shadow:0 0 21px rgba(0,180,255,.2)}
+
+/* Steps: a single thread, ordered by position */
+.steps{list-style:none}
+.steps li{position:relative;padding:0 0 var(--s5) var(--s5)}
+.steps li:last-child{padding-bottom:0}
+.steps li::before{content:"";position:absolute;left:0;top:12px;width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 0 13px var(--accent)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:6px;top:34px;bottom:-4px;width:1px;background:var(--border-glow)}
+
+/* Security */
+.facts div{padding:var(--s4) 0;border-top:1px solid var(--border-glow)}
+.facts div:last-child{border-bottom:1px solid var(--border-glow)}
+dt{font:700 var(--t1)/1.3 var(--font-head);margin-bottom:var(--s2)}
+.limits ul{list-style:none}
+.limits li{padding:var(--s2) 0;border-bottom:1px solid var(--border)}
+
+/* Testimonials */
+.reviews,.contacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
+blockquote.card{min-height:233px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-style:dashed;border-color:var(--border-glow);text-align:center}
+.mark{font:800 89px/.8 var(--font-head);color:var(--accent);opacity:.45}
+
+.statement{font:600 var(--t1)/var(--phi) var(--font-head);color:var(--text-1);margin-bottom:var(--s4)}
+
+/* FAQ */
+details{border-bottom:1px solid var(--border)}
+details:first-child{border-top:1px solid var(--border)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s4) 0;font:700 var(--t0)/1.4 var(--font-head)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 34px/1 var(--font-mono);color:var(--accent)}
+details[open] summary::after{content:"\2212"}
+details p{padding:0 var(--s5) var(--s4) 0}
+
+/* Contact */
+.contact{display:flex;flex-direction:column;padding:var(--s4) 0;border-top:1px solid var(--border-glow);transition:border-color .2s}
+.contact span{margin-top:auto;padding-top:var(--s4);color:var(--accent)}
+.contact:hover{border-color:var(--accent2)}
+.contact:hover span{color:var(--accent2)}
+
+/* Final call to action */
+.final-box{text-align:center;padding:var(--s6) var(--s4);border:1px solid var(--border-glow);border-radius:var(--radius-lg);background:radial-gradient(ellipse at 50% 0,rgba(0,180,255,.16),transparent 62%),var(--bg-panel)}
+.final-box h2{max-width:16ch;margin:0 auto var(--s3)}
+.final .actions{justify-content:center}
+
+/* Footer */
+.footer{border-top:1px solid var(--border);padding:var(--s5) 0}
+.footer-in{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}
+.footer nav{display:flex;flex-wrap:wrap;gap:var(--s4);color:var(--text-2)}
+.footer nav a:hover{color:var(--accent)}
+.footer p{width:100%;padding-top:var(--s4);border-top:1px solid var(--border)}
+.footer strong{color:#fff}
+
+@media (max-width:1100px){
+  .nav-links{display:none}
+}
+@media (max-width:900px){
+  .golden,.golden-rev{grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+  .reviews,.contacts{grid-template-columns:minmax(0,1fr)}
+  .emblem{max-width:288px;justify-self:center}
+  #product .chat{order:1}
+  .hero{padding-top:123px}
+}
+@media (max-width:700px){
+  .features{grid-template-columns:minmax(0,1fr)}
+  .card{padding:var(--s4) var(--s3)}
+  .actions{flex-direction:column;margin-top:var(--s4)}
+  .chat-top,.chat-feed,figcaption{padding-inline:var(--s3)}
+  .bubble{max-width:92%}
+  .final-box{padding:var(--s5) var(--s3)}
+}
+@media (max-width:359px){
+  .brand-name{font-size:24px}
+  .nav-in{gap:var(--s2)}
+  :root{--gutter:16px;--t2:31px;--t3:36px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="grid-bg" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">
+      <img class="brand-logo" src="image/icon.png" alt="">
+      <span class="brand-name">VaultChat</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+      <span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="scrim" hidden></div>
+<aside class="menu" id="menu" aria-label="Menu" inert>
+  <nav>
+    <a href="#product">Product</a>
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#security">Security</a>
+    <a href="#reviews">Reviews</a>
+    <a href="#about">Who we are</a>
+    <a href="#faq">FAQ</a>
+    <a href="#contact">Get in touch</a>
+  </nav>
+  <div class="menu-actions">
+    <a class="btn btn-primary" href="#">Create a room</a>
+    <a class="btn btn-ghost" href="#">Join a room</a>
+  </div>
+</aside>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="glow glow-l" aria-hidden="true"></div>
+    <div class="wrap golden">
+      <div class="hero-copy">
+        <p class="eyebrow cursor">Secure Private Communication</p>
+        <h1>Say it privately.<br><span class="grad">Leave it behind.</span></h1>
+        <p class="lead">Password-protected chat rooms with no account. Messages are encrypted in your browser.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#">Create a room</a>
+          <a class="btn btn-ghost" href="#">Join a room</a>
+        </div>
+      </div>
+      <div class="emblem" aria-hidden="true">
+        <i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
+        <svg viewBox="0 0 140 160" fill="none">
+          <defs>
+            <linearGradient id="sg" x1="12" y1="8" x2="128" y2="152" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#00b4ff"/><stop offset="1" stop-color="#00ffc8"/>
+            </linearGradient>
+          </defs>
+          <path d="M70 8L128 30V72C128 108 102 136 70 152C38 136 12 108 12 72V30Z" fill="rgba(0,180,255,.06)" stroke="url(#sg)" stroke-width="1.5"/>
+          <path d="M70 26L110 43V74C110 101 92 122 70 134C48 122 30 101 30 74V43Z" fill="rgba(0,180,255,.04)" stroke="rgba(0,180,255,.35)"/>
+          <path d="M52 78L65 91L92 62" stroke="url(#sg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section id="product" class="band">
+    <div class="wrap golden golden-rev">
+      <figure class="chat">
+        <div class="chat-top">
+          <span class="chat-room">WEEKEND</span>
+          <span class="online"><i></i>Online</span>
+        </div>
+        <div class="chat-feed">
+          <p class="bubble theirs">Is this room just us?</p>
+          <p class="bubble mine">Only people with the password.</p>
+          <p class="bubble theirs">Good. Here is the address.</p>
+        </div>
+        <figcaption>Illustration of a room</figcaption>
+      </figure>
+      <div>
+        <p class="eyebrow">The product</p>
+        <h2>A room for one conversation</h2>
+        <p>Open a room, share its ID and password with the people you trust, and talk. No email, phone number or profile.</p>
+        <a class="more" href="#">Explore the product</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <header class="head">
+        <p class="eyebrow">Key features</p>
+        <h2>Everything a private room needs</h2>
+      </header>
+      <div class="features">
+        <article class="card">
+          <h3>Encrypted in your browser</h3>
+          <p>Your message is locked before it leaves your device. The database stores it scrambled.</p>
+        </article>
+        <article class="card">
+          <h3>No account</h3>
+          <p>Pick a display name and enter. That is the whole sign-up.</p>
+        </article>
+        <article class="card">
+          <h3>Temporary rooms</h3>
+          <p>Once everyone has left, the room is cleared away.</p>
+        </article>
+        <article class="card">
+          <h3>Made for real talk</h3>
+          <p>Replies, a pinned message, typing indicators and live presence keep a group in step.</p>
+        </article>
+      </div>
+      <a class="more" href="#">See all features</a>
+    </div>
+  </section>
+
+  <section id="how" class="band">
+    <div class="wrap golden golden-rev">
+      <header class="head">
+        <p class="eyebrow">How it works</p>
+        <h2>From nothing to talking</h2>
+        <a class="more" href="#">Read the guide</a>
+      </header>
+      <ol class="steps">
+        <li><h3>Create a room</h3><p>Choose a room ID, or generate one, and set a strong password.</p></li>
+        <li><h3>Share the key</h3><p>Send the ID and password to your people through a channel you trust.</p></li>
+        <li><h3>Talk</h3><p>They enter a display name and join. Messages arrive live.</p></li>
+        <li><h3>Leave</h3><p>When the last person goes, the room is scheduled for deletion.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="glow glow-r" aria-hidden="true"></div>
+    <div class="wrap">
+      <header class="head">
+        <p class="eyebrow">Security and privacy</p>
+        <h2>Clear about what is protected</h2>
+      </header>
+      <div class="golden golden-top">
+        <dl class="facts">
+          <div><dt>Messages</dt><dd>Encrypted with AES-256-GCM before they are sent.</dd></div>
+          <div><dt>Passwords</dt><dd>Never sent as typed. The server keeps only a salted, hardened hash.</dd></div>
+          <div><dt>Leaked database</dt><dd>Without a separate server secret, it cannot be used to read messages or test passwords.</dd></div>
+        </dl>
+        <aside class="card limits">
+          <h3>Know the limits</h3>
+          <ul>
+            <li>Room IDs, message times and sizes stay visible in the database.</li>
+            <li>Anyone with the password can use any name.</li>
+            <li>Whoever controls the server could alter the app.</li>
+          </ul>
+          <a class="more" href="#">Security details</a>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="reviews" class="band">
+    <div class="wrap">
+      <header class="head">
+        <p class="eyebrow">Testimonials</p>
+        <h2>In people’s own words</h2>
+        <p>We only publish real feedback.</p>
+      </header>
+      <div class="reviews">
+        <blockquote class="card"><span class="mark" aria-hidden="true">“</span><p>No reviews yet</p></blockquote>
+        <blockquote class="card"><span class="mark" aria-hidden="true">“</span><p>No reviews yet</p></blockquote>
+        <blockquote class="card"><span class="mark" aria-hidden="true">“</span><p>No reviews yet</p></blockquote>
+      </div>
+      <a class="more" href="#">Share your experience</a>
+    </div>
+  </section>
+
+  <section id="about">
+    <div class="wrap golden golden-top">
+      <header class="head">
+        <p class="eyebrow">Who we are</p>
+        <h2>Built by Abhigyan Dhar</h2>
+      </header>
+      <div>
+        <p class="statement">A private conversation should not require handing over your identity first.</p>
+        <p>VaultChat is built around that idea: a locked room, the people you invite, and as little left over as possible.</p>
+        <a class="more" href="#">More about VaultChat</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="band">
+    <div class="wrap golden golden-rev golden-top">
+      <header class="head">
+        <p class="eyebrow">FAQ</p>
+        <h2>Fair questions</h2>
+        <a class="more" href="#">Visit the help centre</a>
+      </header>
+      <div class="faq">
+        <details name="faq"><summary>Do I need an account?</summary><p>No. You need a display name, a room ID and the room password.</p></details>
+        <details name="faq"><summary>What if I forget a password?</summary><p>There is no account to recover it through. Create a new room and share the new details.</p></details>
+        <details name="faq"><summary>When is a room deleted?</summary><p>About three minutes after it empties. If the server is asleep, cleanup happens after it wakes.</p></details>
+        <details name="faq"><summary>Can others copy my messages?</summary><p>Yes. Anyone in the room can copy or screenshot what they see. Invite carefully.</p></details>
+        <details name="faq"><summary>How strong should a password be?</summary><p>Long and unique. A few unrelated words work well.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="wrap">
+      <header class="head">
+        <p class="eyebrow">Get in touch</p>
+        <h2>Talk to us</h2>
+      </header>
+      <div class="contacts">
+        <a class="contact" href="#"><h3>Questions</h3><p>Ask about using VaultChat.</p><span>Contact us</span></a>
+        <a class="contact" href="#"><h3>Security</h3><p>Report a weakness responsibly.</p><span>Send a report</span></a>
+        <a class="contact" href="#"><h3>Feedback</h3><p>Tell us what should be better.</p><span>Share an idea</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <div class="final-box">
+        <h2>Your room is one password away</h2>
+        <p>No account. Open it when you need it.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#">Create a room</a>
+          <a class="btn btn-ghost" href="#">Join a room</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <a class="brand" href="#top"><img class="brand-logo" src="image/icon.png" alt=""><span class="brand-name">VaultChat</span></a>
+    <nav aria-label="Footer">
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">Security</a>
+    </nav>
+    <p>Built by <strong>Abhigyan Dhar</strong></p>
+  </div>
+</footer>
+<script>
+const burger = document.querySelector('.burger');
+const menu = document.querySelector('.menu');
+const scrim = document.querySelector('.scrim');
+const behind = document.querySelectorAll('main, .footer');
+
+function setMenu(open) {
+  burger.setAttribute('aria-expanded', String(open));
+  burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  menu.classList.toggle('open', open);
+  menu.inert = !open;
+  behind.forEach(el => { el.inert = open; });
+  scrim.hidden = !open;
+  document.body.classList.toggle('locked', open);
+}
+
+const isOpen = () => burger.getAttribute('aria-expanded') === 'true';
+burger.addEventListener('click', () => setMenu(!isOpen()));
+scrim.addEventListener('click', () => setMenu(false));
+menu.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isOpen()) { setMenu(false); burger.focus(); }
+});
+</script>
+</body>
+</html>
